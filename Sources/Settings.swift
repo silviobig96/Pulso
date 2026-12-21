@@ -56,7 +56,7 @@ struct SettingsPanel: View {
             if !problem.isEmpty {
                 Text(problem).font(.caption).foregroundStyle(.secondary).lineLimit(3)
             }
-            Text("Pulso 2.0  ·  Datos locales  ·  Licencia MIT").font(.caption).foregroundStyle(.secondary)
+            Text("Pulso 2.1  ·  Solo local  ·  Panel cerrado cada 5 s como mínimo").font(.caption).foregroundStyle(.secondary)
         }
         .onAppear { login = SMAppService.mainApp.status }
         .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)) { _ in

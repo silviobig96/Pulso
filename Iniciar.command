@@ -31,20 +31,26 @@ flags=(-target arm64-apple-macos13.0 -isysroot "$sdk" -std=gnu11 -O2 -Wall -Wext
 xcrun clang "${flags[@]}" -c Sources/Trend.c -o "$temp/Trend.o"
 xcrun clang "${flags[@]}" Tests/test.c "$temp/Trend.o" -o "$temp/check"
 "$temp/check"
-xcrun clang "${flags[@]}" -c Sources/Sensors.c -o "$temp/Sensors.o"
+for unit in Sensors Processes Hardware Clocks Planning; do
+    xcrun clang "${flags[@]}" -c "Sources/$unit.c" -o "$temp/$unit.o"
+done
+xcrun clang "${flags[@]}" Tests/features.c "$temp/Planning.o" -o "$temp/features"
+"$temp/features"
 xcrun swiftc -swift-version 5 -sdk "$sdk" -target arm64-apple-macosx13.0 \
     Scripts/Icon.swift -o "$temp/icon"
 "$temp/icon" "$temp/Pulso.iconset"
 /usr/bin/iconutil -c icns "$temp/Pulso.iconset" -o "$app/Contents/Resources/Pulso.icns"
 xcrun swiftc -swift-version 5 -parse-as-library -O -sdk "$sdk" -target arm64-apple-macosx13.0 \
     -import-objc-header Sources/Meter.h Sources/*.swift Tests/Presentation.swift \
-    "$temp/Trend.o" "$temp/Sensors.o" -framework SwiftUI -framework AppKit \
+    "$temp"/*.o -lsqlite3 -framework SwiftUI -framework AppKit \
     -framework IOKit -framework CoreFoundation -framework ServiceManagement -o "$app/Contents/MacOS/Pulso"
 /usr/bin/codesign --force --sign - --timestamp=none "$app"
 /usr/bin/codesign --verify --strict "$app"
 "$app/Contents/MacOS/Pulso" --pruebas
-echo 'Lectura local de prueba (el uso de CPU necesita dos muestras)'
-"$app/Contents/MacOS/Pulso" --muestra
+if [[ "${PULSO_NO_SAMPLE:-0}" != 1 ]]; then
+    echo 'Lectura local de prueba (el uso de CPU necesita dos muestras)'
+    "$app/Contents/MacOS/Pulso" --muestra
+fi
 dest="$PWD/build/Pulso.app"
 if [[ -e "$dest" ]]; then
     if [[ -L "$dest" || ! -f "$dest/Contents/Info.plist" ]] ||

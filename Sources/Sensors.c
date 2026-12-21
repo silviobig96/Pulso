@@ -37,7 +37,7 @@ static Sensor sensors[] = {
     KEY("Tp01"), KEY("Tp05"), KEY("Tp09"), KEY("Tp0D"),
     KEY("Tp0X"), KEY("Tp0b"), KEY("Tp0f"), KEY("Tp0j"),
     KEY("Tp1h"), KEY("Tp1t"), KEY("Tp1p"), KEY("Tp1l"),
-    KEY("TCMb"), KEY("TCMz"), KEY("Tg0f"), KEY("Tg0j")
+    KEY("TCMb"), KEY("TCMz"), KEY("Tg0f"), KEY("Tg0j"), KEY("F0Ac"), KEY("F1Ac")
 };
 #define NKEYS (sizeof(sensors)/sizeof(sensors[0]))
 static io_connect_t smc;
@@ -244,4 +244,36 @@ void pulseClose(void) {
     for (size_t k=0;k<NKEYS;k++) { sensors[k].retry=0; sensors[k].length=0; }
     haveCPU=0; retryOpen=nextThermal=retryPack=0; lastC=lastPeak=lastGPU=lastBattery=NAN;
     pulseClear();
+}
+
+double pulsoFan(int number,double now) {
+    return number>=0 && number<2 ? validValue(scalar(20+number,now),0,12000) : NAN;
+}
+/* Some systems publish capacities inside BatteryData. MaxCapacity alone
+   can be a normalized charge percentage, so it is never used here. */
+static void readHealth(CFDictionaryRef b,double *percent,double *cycles) {
+    CFDictionaryRef bd=dictionary(b,CFSTR("BatteryData"));
+    double full=number(b,CFSTR("NominalChargeCapacity"));
+    if (full<=0) full=number(bd,CFSTR("NominalChargeCapacity"));
+    if (full<=0) full=number(b,CFSTR("AppleRawMaxCapacity"));
+    if (full<=0) full=number(bd,CFSTR("AppleRawMaxCapacity"));
+    double design=number(b,CFSTR("DesignCapacity"));
+    if (design<=0) design=number(bd,CFSTR("DesignCapacity"));
+    double count=number(b,CFSTR("CycleCount"));
+    if (count<0) count=number(bd,CFSTR("CycleCount"));
+    if (!isfinite(*percent) && design>0 && full>0)
+        *percent=validValue(100*full/design,1,120);
+    if (!isfinite(*cycles)) *cycles=validValue(count,0,50000);
+}
+void pulsoHealth(double *percent,double *cycles) {
+    *percent=NAN; *cycles=NAN;
+    CFMutableDictionaryRef b=readRegistry();
+    if (b) { readHealth(b,percent,cycles); CFRelease(b); }
+    if (pack && (!isfinite(*percent) || !isfinite(*cycles))) {
+        CFMutableDictionaryRef d=NULL;
+        if (IORegistryEntryCreateCFProperties(pack,&d,kCFAllocatorDefault,0)==KERN_SUCCESS && d) {
+            readHealth(d,percent,cycles);
+            CFRelease(d);
+        }
+    }
 }

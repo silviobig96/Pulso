@@ -31,5 +31,16 @@ int main(void){
  mode=6; s=pulseRead();
  assert(s.cpuC==60 && s.cpuHotC==75 && s.cpuFromDie && s.peakFromDie && isnan(s.gpuC));
  pulseClose();
- puts("Sensores · 7 escenarios simulados superados");
+ double health,cycles;
+ mode=7; pulsoHealth(&health,&cycles);
+ assert(health==91 && cycles==161);
+ mode=8; pulsoHealth(&health,&cycles);
+ assert(health==89.5 && cycles==161);
+ mode=9; pulseRead(); pulsoHealth(&health,&cycles);
+ assert(health==91 && cycles==161);
+ pulseClose();
+ mode=0; pulsoHealth(&health,&cycles);
+ assert(isnan(health) && isnan(cycles));
+ pulseClose();
+ puts("Sensores · 11 escenarios simulados superados");
 }

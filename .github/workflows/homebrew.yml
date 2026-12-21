@@ -1,0 +1,23 @@
+name: Probar Homebrew
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  formula:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - name: Comprobar el tap público y la fórmula publicada
+        shell: bash
+        env:
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          owner="$(printf '%s' "${REPOSITORY%%/*}" | tr '[:upper:]' '[:lower:]')"
+          tap="$owner/pulso"
+          brew tap "$tap" "https://github.com/$REPOSITORY.git"
+          brew install --build-from-source "$tap/pulso"
+          brew test "$tap/pulso"
+          brew uninstall "$tap/pulso"

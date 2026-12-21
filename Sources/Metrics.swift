@@ -29,6 +29,7 @@ struct Reading {
     let t: PulseTrend
     let heat: String
     let series: [PulseSample]
+    var extra = ExtendedReading()
     var limit: String { qty(p.limitW, " W", 0) }
     var battery: String { qty(p.percent, "%", 0) }
     var fast: Bool { p.fastLoad != 0 && (p.external == 0 || p.fastInput != 0) && p.fastBattery != 0 }
@@ -243,6 +244,15 @@ final class Monitor: ObservableObject {
     @Published var minutes: Int {
         didSet { UserDefaults.standard.set(minutes, forKey:"minutes") }
     }
+    @Published var section: SectionID = .mac {
+        didSet { viewChanged?() }
+    }
+    @Published var settings = false {
+        didSet { viewChanged?() }
+    }
+    var shift: ((Bool) -> Void)?
+    var sync: (() -> Void)?
+    var viewChanged: (() -> Void)?
     var changed: (() -> Void)?
     var updateSpeed: ((Int) -> Void)?
     var reset: (() -> Void)?

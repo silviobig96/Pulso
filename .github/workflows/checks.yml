@@ -24,3 +24,8 @@ jobs:
       - run: bash Tests/run.sh
       - run: bash Iniciar.command --solo-compilar
       - run: codesign --verify --strict build/Pulso.app
+      - run: ./build/Pulso.app/Contents/MacOS/Pulso --diagnostico
+      - run: ruby -c Scripts/Homebrew/pulso.rb.in
+      - name: Verificar fórmula de Homebrew si ya fue generada
+        run: |
+          if [ -f Formula/pulso.rb ]; then ruby -c Formula/pulso.rb; fi

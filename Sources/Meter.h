@@ -1,6 +1,7 @@
 #ifndef PULSO_METER_H
 #define PULSO_METER_H
 #include <stdint.h>
+#include "Extras.h"
 
 /* Missing readings use NaN. External power: 1 yes, 0 no, -1 unknown.
    batteryW is positive into the pack, negative out of it. */

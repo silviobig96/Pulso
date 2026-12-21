@@ -17,7 +17,6 @@ struct Panel: View {
     @ObservedObject var model: Monitor
     @State private var page: Page = .power
     @State private var focus: Metric = .watts
-    @State private var settings = false
     private var span: Double { Double(model.minutes)*60 }
     var body: some View {
         VStack(alignment:.leading,spacing:11) {
@@ -32,33 +31,24 @@ struct Panel: View {
                     Image(systemName:r.p.external == 1 ? "bolt.fill" : "battery.75")
                     Text(r.battery).monospacedDigit()
                 }
-                Button { settings.toggle() } label: {
-                    Image(systemName:settings ? "checkmark.circle.fill" : "gearshape").font(.system(size:16))
-                }.buttonStyle(.plain).help(settings ? "Listo" : "Configurar la barra de menús")
+                Button { model.settings.toggle() } label: {
+                    Image(systemName:model.settings ? "checkmark.circle.fill" : "gearshape").font(.system(size:16))
+                }.buttonStyle(.plain).help(model.settings ? "Listo" : "Configurar la barra de menús")
             }
-            if settings {
+            if model.settings {
                 SettingsPanel(model:model)
             } else if let r = model.reading {
-                Picker("Sección",selection:$page) {
-                    ForEach(Page.allCases) { item in Text(item.rawValue).tag(item) }
+                Picker("Sección",selection:$model.section) {
+                    ForEach(SectionID.allCases) { item in Text(item.rawValue).tag(item) }
                 }.labelsHidden().pickerStyle(.segmented)
-                 .onChange(of:page) { page in focus = page.metrics[0] }
-                DetailGraph(r:r,metric:focus,minutes:model.minutes).id(focus)
-                HStack {
-                    Text("Historial").foregroundStyle(.secondary).font(.caption)
-                    Spacer()
-                    Picker("Periodo",selection:$model.minutes) {
-                        ForEach([1,5,15],id:\.self) { m in Text("\(m) min").tag(m) }
-                    }.controlSize(.small).pickerStyle(.segmented).labelsHidden().frame(width:204)
-                }
-                VStack(spacing:3) {
-                    ForEach(page.metrics) { m in metricRow(m,r) }
-                }
-                Divider()
-                switch page {
-                case .power: powerSummary(r)
-                case .tools: resources(r)
-                case .sensors: temperatures(r)
+                switch model.section {
+                case .apps: ApplicationsView(rows:r.extra.apps)
+                case .device:
+                    if let h = r.extra.hardware { DeviceView(h:h) }
+                    else { ProgressView("Midiendo el equipo…") }
+                case .shift: ShiftView(extra:r.extra,model:model)
+                case .history: HistoryView(data:r.extra.history)
+                case .mac: mainPanel(r)
                 }
             } else {
                 ProgressView("Leyendo sensores…").frame(maxWidth:.infinity)
@@ -71,16 +61,41 @@ struct Panel: View {
                     ForEach([2,5,10],id:\.self) { n in Text("\(n) s").tag(n) }
                 }.labelsHidden().frame(width:66)
                 Spacer()
-                if settings {
-                    Button("Listo") { settings = false }.keyboardShortcut(.defaultAction)
+                if model.settings {
+                    Button("Listo") { model.settings = false }.keyboardShortcut(.defaultAction)
                 } else {
-                    Button { model.reset?() } label: { Image(systemName:"arrow.counterclockwise") }
-                        .help("Reiniciar gráficos y balance")
-                    Button("Ajustes") { settings = true }.keyboardShortcut(",",modifiers:.command)
+                    if model.section == .mac {
+                        Button { model.reset?() } label: { Image(systemName:"arrow.counterclockwise") }
+                            .help("Reiniciar gráficos y balance")
+                    }
+                    Button("Ajustes") { model.settings = true }.keyboardShortcut(",",modifiers:.command)
                 }
                 Button("Salir") { NSApp.terminate(nil) }.keyboardShortcut("q",modifiers:.command)
             }.controlSize(.small)
-        }.padding(17).frame(width:414,height:610,alignment:.topLeading)
+        }.padding(17).frame(width:424,height:634,alignment:.topLeading)
+    }
+    @ViewBuilder private func mainPanel(_ r: Reading) -> some View {
+        Picker("Métricas",selection:$page) {
+            ForEach(Page.allCases) { item in Text(item.rawValue).tag(item) }
+        }.labelsHidden().pickerStyle(.segmented)
+         .onChange(of:page) { page in focus = page.metrics[0] }
+        DetailGraph(r:r,metric:focus,minutes:model.minutes).id(focus)
+        HStack {
+            Text("Historial").foregroundStyle(.secondary).font(.caption)
+            Spacer()
+            Picker("Periodo",selection:$model.minutes) {
+                ForEach([1,5,15],id:\.self) { m in Text("\(m) min").tag(m) }
+            }.controlSize(.small).pickerStyle(.segmented).labelsHidden().frame(width:204)
+        }
+        VStack(spacing:3) {
+            ForEach(page.metrics) { m in metricRow(m,r) }
+        }
+        Divider()
+        switch page {
+        case .power: powerSummary(r)
+        case .tools: resources(r)
+        case .sensors: temperatures(r)
+        }
     }
     private func metricRow(_ m: Metric,_ r: Reading) -> some View {
         let on = m == focus

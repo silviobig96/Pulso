@@ -35,7 +35,12 @@ static int CFBooleanGetValue(CFTypeRef v){return *(const int *)v;}
 static int CFNumberGetValue(CFTypeRef v,int unused,int64_t *r){*r=*(const int64_t *)v;return 1;}
 static const void *CFDictionaryGetValue(CFDictionaryRef root, CFStringRef key) {
  if(!strcmp(key,"PowerTelemetryData")||!strcmp(key,"AdapterDetails")) return &dict;
- if(!strcmp(key,"BatteryData") && root==&child) return &child;
+ static const int64_t design=10000, nominal=9100, raw=8950, cycles=161;
+ if(!strcmp(key,"BatteryData") && (root==&child || mode==7 || mode==8)) return &child;
+ if(!strcmp(key,"CycleCount") && mode>=7) return &cycles;
+ if(!strcmp(key,"DesignCapacity") && mode>=7 && root==&child) return &design;
+ if(!strcmp(key,"NominalChargeCapacity") && (mode==7 || mode==9) && root==&child) return &nominal;
+ if(!strcmp(key,"AppleRawMaxCapacity") && mode==8 && root==&child) return &raw;
  if(!strcmp(key,"Temperature") && root==&child) return &temp;
  if(!strcmp(key,"ExternalConnected")) return mode==2?&zero:&one;
  if(!strcmp(key,"CurrentCapacity")||!strcmp(key,"MaxCapacity"))return &full;

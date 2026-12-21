@@ -7,6 +7,12 @@ cc -std=c11 -O2 -Wall -Wextra -Werror -ISources Sources/Trend.c Tests/test.c -lm
 "$temp/tests"
 cc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-parameter -ISources -ITests Tests/Simulated.c Sources/Trend.c -lm -o "$temp/sensors"
 "$temp/sensors"
+cc -std=c11 -O2 -Wall -Wextra -Werror -ISources Sources/Planning.c Tests/features.c -lm -o "$temp/features"
+"$temp/features"
+cc -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-parameter -ISources -ITests Tests/SimulatedProcesses.c -lm -o "$temp/procs"
+"$temp/procs"
+if command -v python3 >/dev/null; then python3 Tests/HistorySQL.py; fi
+bash Scripts/Medir.command --prueba
 export LC_ALL=C
 check() {
     local out

@@ -8,6 +8,22 @@ private final class Sampler {
     private var timer: DispatchSourceTimer?
     private var series: [PulseSample] = []
     private var interval = 2
+    private let extras = Extensions()
+    private var visible = false
+    func show(_ section: SectionID?,open: Bool) {
+        queue.async {
+            self.visible = open
+            self.extras.show(section)
+            self.schedule()
+        }
+    }
+    func shift(_ on: Bool?) {
+        queue.async {
+            if let on = on { self.extras.restart(on) }
+            else { self.extras.syncStation() }
+            self.schedule()
+        }
+    }
     private var sleeping = false
     var receive: ((Reading)->Void)?
     func start(_ seconds: Int) {
@@ -21,8 +37,10 @@ private final class Sampler {
         timer = nil
         if sleeping { return }
         let source = DispatchSource.makeTimerSource(queue:queue)
-        source.schedule(deadline:.now(),repeating:.seconds(interval),leeway:.milliseconds(200))
-        source.setEventHandler { [weak self] in self?.readOnce() }
+        let delay = visible ? interval : max(5,interval)
+        let first: DispatchTime = !visible && !series.isEmpty ? .now() + .seconds(delay) : .now()
+        source.schedule(deadline:first,repeating:.seconds(delay),leeway:.milliseconds(visible ? 200 : 500))
+        source.setEventHandler { [weak self] in autoreleasepool { self?.readOnce() } }
         timer = source
         source.resume()
     }
@@ -32,7 +50,10 @@ private final class Sampler {
         if t.restarted != 0 { series.removeAll(keepingCapacity:true) }
         series.removeAll { p.timestamp - $0.timestamp > 900 }
         series.append(p)
-        let reading = Reading(p:p,t:t,heat:heatName(),series:series)
+        if series.count > 600 { series.removeFirst(series.count-600) }
+        let detail = extras.collect(p,t)
+        let reading = Reading(p:p,t:t,heat:visible ? heatName() : "",series:visible ? series : [],
+                              extra:visible ? detail : ExtendedReading(warning:detail.warning))
         receive?(reading)
     }
     func reset() {
@@ -44,6 +65,8 @@ private final class Sampler {
     func pause(_ paused: Bool) {
         queue.async {
             self.sleeping = paused
+            self.series.removeAll()
+            self.extras.pause()
             pulseClose()
             self.schedule()
         }
@@ -52,13 +75,14 @@ private final class Sampler {
         queue.sync {
             timer?.cancel()
             timer = nil
+            extras.pause()
             pulseClose()
         }
     }
 }
 
 @MainActor
-private final class Delegate: NSObject, NSApplicationDelegate {
+private final class Delegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let model = Monitor()
     private let sampler = Sampler()
     private let popup = NSPopover()
@@ -76,16 +100,24 @@ private final class Delegate: NSObject, NSApplicationDelegate {
         }
         popup.behavior = .transient
         popup.animates = false
-        let controller = NSHostingController(rootView: Panel(model:model))
-        controller.sizingOptions = [.intrinsicContentSize, .preferredContentSize]
-        popup.contentViewController = controller
-        model.changed = { [weak self] in self?.update() }
+        popup.delegate = self
+        model.viewChanged = { [weak self] in
+            guard let self = self, self.popup.isShown else { return }
+            self.sampler.show(self.model.settings ? nil : self.model.section,open:true)
+        }
+        model.shift = { [weak self] on in self?.sampler.shift(on) }
+        model.sync = { [weak self] in self?.sampler.shift(nil) }
+        model.changed = { [weak self] in
+            guard let self = self, let reading = self.model.reading else { return }
+            self.update(reading)
+        }
         model.updateSpeed = { [weak self] n in self?.sampler.start(n) }
         model.reset = { [weak self] in self?.sampler.reset() }
         sampler.receive = { [weak self] reading in
             DispatchQueue.main.async {
-                self?.model.reading = reading
-                self?.update()
+                guard let self = self else { return }
+                if self.popup.isShown && !reading.series.isEmpty { self.model.reading = reading }
+                self.update(reading)
             }
         }
         let center = NSWorkspace.shared.notificationCenter
@@ -93,24 +125,35 @@ private final class Delegate: NSObject, NSApplicationDelegate {
         center.addObserver(self,selector:#selector(wakeNow(_:)),name:NSWorkspace.didWakeNotification,object:nil)
         sampler.start(model.seconds)
     }
-    private func update() {
-        guard let r = model.reading, let b = status?.button else { return }
-        let title = model.pins.title(r.p)
+    private func update(_ r: Reading) {
+        guard let b = status?.button else { return }
+        let indicator = r.extra.warning.isEmpty ? "" : "! "
+        let title = indicator + model.pins.title(r.p)
         if lastTitle != title {
-            renderBar(b,r.p,model.pins)
+            renderBar(b,r.p,model.pins,indicator)
             lastTitle = title
         }
-        b.toolTip = "Pulso · " + r.headline + "\nEntrada " + qty(r.p.inputW," W") +
+        let note = r.extra.warning.isEmpty ? "" : r.extra.warning + "\n"
+        b.toolTip = note + "Pulso · " + r.headline + "\nEntrada " + qty(r.p.inputW," W") +
             " · Límite " + r.limit + "\nBatería · " + batteryText(r.p.batteryW)
     }
     @objc private func toggle() {
         guard let b = status?.button else { return }
         if popup.isShown { popup.performClose(nil); return }
+        let controller = NSHostingController(rootView:Panel(model:model))
+        controller.sizingOptions = [.intrinsicContentSize,.preferredContentSize]
+        popup.contentViewController = controller
         NSApp.activate(ignoringOtherApps:true)
         if let view = popup.contentViewController?.view {
             popup.contentSize = view.fittingSize
         }
         popup.show(relativeTo:b.bounds,of:b,preferredEdge:.minY)
+        sampler.show(model.settings ? nil : model.section,open:true)
+    }
+    func popoverDidClose(_ notification: Notification) {
+        sampler.show(nil,open:false)
+        popup.contentViewController = nil
+        model.reading = nil
     }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if !popup.isShown { toggle() }
@@ -129,6 +172,37 @@ struct PulsoMain {
     @MainActor static func main() {
         if CommandLine.arguments.contains("--pruebas") {
             verifyPresentation()
+            return
+        }
+        if CommandLine.arguments.contains("--diagnostico") {
+            let withClocks = CommandLine.arguments.contains("--frecuencias")
+            for i in 0..<2 {
+                let point = pulseRead()
+                let count = pulsoApps(point.timestamp)
+                let hw = pulsoHardware(point.timestamp,withClocks ? 1 : 0)
+                var metered = 0
+                for index in 0..<count {
+                    if pulsoProcess(index).watts > 0 { metered += 1 }
+                }
+                print("Procesos visibles \(count) · con energía positiva \(metered)")
+                print("CPU E " + qty(hw.efficiency," %") + " · CPU P " + qty(hw.performance," %") +
+                      " · GPU " + qty(hw.gpu," %") + " · Ventilador " + qty(hw.fan0," rpm",0))
+                if i == 1 {
+                    print("Salud de batería estimada " + qty(hw.health," %",0) +
+                          " · Ciclos " + qty(hw.cycles,"",0))
+                }
+                if withClocks {
+                    print("Frecuencias E/P/GPU · " + qty(hw.mhzE," MHz",0) + " / " +
+                          qty(hw.mhzP," MHz",0) + " / " + qty(hw.mhzGPU," MHz",0))
+                    if i == 1 && !hw.mhzGPU.isFinite {
+                        pulsoGPUClockDiagnostic()
+                    }
+                }
+                if i == 0 { Thread.sleep(forTimeInterval:2) }
+            }
+            pulsoAppsReset()
+            pulsoHardwareReset()
+            pulseClose()
             return
         }
         if CommandLine.arguments.contains("--muestra") || CommandLine.arguments.contains("--terminal") {

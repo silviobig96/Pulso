@@ -2,6 +2,7 @@ import Foundation
 
 // Run at build time on macOS. Uses synthetic numbers and never loads user preferences.
 func verifyPresentation() {
+    verifyExtras()
     let keys = Metric.allCases
     precondition(keys.count == 10)
     precondition(Pins(saved:nil,legacyCompact:true).items == [.watts])
@@ -35,4 +36,44 @@ func verifyPresentation() {
     precondition(SeriesStats(.cpuTemp,[a,b,c],seconds:60).mean.isNaN)
     precondition(Metric.cpuTemp.format(c.cpuC) == "—")
     print("Pulso · Combinaciones de barra, migración y gráficas verificadas")
+}
+
+func verifyExtras() {
+    var point = AppPoint(time:300)
+    var sample = PulseProcess()
+    sample.cpu = 5; sample.watts = 2; sample.memory = 256
+    point.add(sample); point.add(sample)
+    precondition(point.cpu == 10 && point.watts == 4 && point.memory == 512)
+    var row = AppRow(id:"Editor",current:point)
+    precondition(row.rise.isNaN)
+    row.samples = [AppPoint(time:0,cpu:5,memory:256,watts:1),point]
+    precondition(row.rise == 3 && Order.change.score(row) == 3)
+    precondition(row.recorded(.watts) == 300)
+    row.samples = [AppPoint(time:0),AppPoint(time:295,watts:1),point]
+    precondition(row.rise.isNaN && row.recorded(.watts) == 5)
+    row.samples = [AppPoint(time:0),AppPoint(time:10,watts:1),point]
+    precondition(row.rise == 3 && row.recorded(.change) == 290)
+    row.samples = [AppPoint(time:0),point]
+    precondition(row.rise.isNaN && row.recorded(.watts) == 0)
+    let db = HistoryStore(path:":memory:")
+    var p = PulseSample()
+    p.timestamp = 1; p.loadW = 36; p.cpuC = 41; p.cpuHotC = 65
+    db.record(p,dt:10,apps:["=A1":0.1],day:1000)
+    precondition(db.snapshot(1000).total(1).seconds == 10)
+    p.timestamp = 302
+    db.record(p,dt:10,apps:["=A1":0.1],day:1000)
+    p.timestamp = 605
+    db.record(p,dt:10,apps:["=A1":0.1],day:1000)
+    db.record(p,dt:20,apps:[:],day:1001)
+    let view = db.snapshot(1001)
+    precondition(view.error.isEmpty && view.days.count == 2)
+    precondition(view.total(1).seconds == 20 && view.total(1,previous:true).seconds == 30)
+    precondition(view.total(7).temperature == 41 && view.total(30).hot == 65)
+    precondition(abs(view.total(7).wh-0.5)<0.0001 && view.top(7).count==1)
+    precondition(view.csv.contains("\"'=A1\""))
+    p.timestamp = 930
+    db.record(p,dt:10,apps:[:],day:1100)
+    precondition(db.snapshot(1100).days.count == 1)
+    db.close()
+    print("Pulso · Agregación, SQLite en memoria y CSV verificados")
 }

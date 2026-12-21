@@ -2,8 +2,8 @@ import AppKit
 
 /// Keep long combinations on two compact lines on Macs with a camera housing.
 @MainActor
-func renderBar(_ b: NSStatusBarButton, _ p: PulseSample, _ pins: Pins) {
-    let title = pins.title(p)
+func renderBar(_ b: NSStatusBarButton, _ p: PulseSample, _ pins: Pins,_ indicator: String = "") {
+    let title = indicator + pins.title(p)
     let normal = NSFont.monospacedDigitSystemFont(ofSize:12,weight:.medium)
     let width = (title as NSString).size(withAttributes:[.font:normal]).width
     b.setAccessibilityLabel("Pulso · " + title)
@@ -13,7 +13,8 @@ func renderBar(_ b: NSStatusBarButton, _ p: PulseSample, _ pins: Pins) {
         b.title = title
         return
     }
-    let texts = pins.items.map { $0.status(p) }
+    var texts = pins.items.map { $0.status(p) }
+    texts[0] = indicator + texts[0]
     let font = NSFont.monospacedDigitSystemFont(ofSize:9,weight:.medium)
     let attrs: [NSAttributedString.Key:Any] = [.font:font,.foregroundColor:NSColor.black]
     func measure(_ line: String) -> CGFloat { (line as NSString).size(withAttributes:attrs).width }
