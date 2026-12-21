@@ -3,9 +3,9 @@ class Pulso < Formula
   desc "Lightweight menu bar monitor for power, CPU and memory on Apple silicon"
   homepage "https://github.com/silviobig96/Pulso"
   url "https://github.com/silviobig96/Pulso.git",
-      tag:      "v2.1.0",
-      revision: "3326dba7cb30cb00fb88dac689e8346f9e65ba6e"
-  version "2.1.0"
+      tag:      "v2.1.1",
+      revision: "890b9c134a9aa025298aeef4f6d64593449175ae"
+  version "2.1.1"
   license "MIT"
 
   depends_on arch: :arm64
