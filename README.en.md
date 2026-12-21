@@ -2,7 +2,7 @@
 
 **Can your charger keep up with your workload?** Pulso shows your Mac’s power draw, incoming power and battery contribution in the menu bar.
 
-[Español](README.md) · [Release notes](RELEASE-2.1.0.md) · [MIT license](LICENSE)
+[Español](README.md) · [Release notes](RELEASE-2.1.1.md) · [MIT license](LICENSE)
 
 <p align="center">
   <img src="docs/images/energia.png" width="348" alt="Power draw of 26.9 W on a 60 W source with no sustained battery drain">
@@ -28,8 +28,8 @@ pulso
 ### Direct installation
 
 ~~~bash
-git clone --branch v2.1.0 --depth 1 https://github.com/silviobig96/Pulso.git Pulso-2.1.0
-cd Pulso-2.1.0
+git clone --branch v2.1.1 --depth 1 https://github.com/silviobig96/Pulso.git Pulso-2.1.1
+cd Pulso-2.1.1
 bash Instalar.command
 ~~~
 

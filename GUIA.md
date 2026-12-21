@@ -30,7 +30,9 @@ El disco usa las estadísticas de almacenamiento que publica IOKit. La red suma 
 
 Las frecuencias experimentales usan IOReport y tablas de voltaje del propio equipo. Si son compatibles, se muestra la media de los estados activos solicitados en MHz. Puede diferir de la frecuencia efectiva con regulación térmica. Estas interfaces pueden cambiar.
 
-En una MacBook Pro con M2 Max, el diagnóstico encontró 15 estados de GPU tras excluir OFF, DOWN e IDLE y solo 8 entradas de frecuencia. Ese recuento incluye estados con tiempo de uso cero. Sin una correspondencia comprobada, Pulso omite los MHz. El porcentaje de actividad de la GPU se mide por separado y sigue disponible si macOS lo proporciona.
+En algunas Mac con M2 Max aparecen 15 estados de GPU y 8 frecuencias. A partir de 2.1.1, cuando el canal GPUPH presenta exactamente OFF seguido de P1 a P15 y la tabla tiene ocho entradas consecutivas, Pulso asocia P1 a P8 con esas entradas en orden. Calcula la media de los MHz ponderada por el tiempo de actividad y excluye el reposo. Si alguno de los estados P9 a P15 registra tiempo o falta una etiqueta, omite el intervalo. El uso de GPU se obtiene por separado.
+
+Para probarlo, activa **Equipo → Frecuencias estimadas** y deja el panel abierto durante dos lecturas. Con la GPU en reposo puede aparecer una raya. En una captura de dos segundos con actividad en P1 a P4, el cálculo dio unos 456 MHz. La cifra cambia con la tarea y es una estimación.
 
 ## Jornada y autonomía
 

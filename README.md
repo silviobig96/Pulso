@@ -2,7 +2,7 @@
 
 **¿Te alcanza el cargador para lo que estás haciendo?** Pulso muestra en la barra de menús cuánto consume tu Mac, cuánta energía recibe y cuándo necesita ayuda de la batería.
 
-[English](README.en.md) · [Guía de uso](GUIA.md) · [Novedades de 2.1](RELEASE-2.1.0.md) · [Licencia MIT](LICENSE)
+[English](README.en.md) · [Guía de uso](GUIA.md) · [Novedades de 2.1.1](RELEASE-2.1.1.md) · [Licencia MIT](LICENSE)
 
 <p align="center">
   <img src="docs/images/energia.png" width="348" alt="Consumo de 26,9 W con una fuente de 60 W y sin descarga sostenida">
@@ -28,8 +28,8 @@ pulso
 ### Desde el código fuente
 
 ~~~bash
-git clone --branch v2.1.0 --depth 1 https://github.com/silviobig96/Pulso.git Pulso-2.1.0
-cd Pulso-2.1.0
+git clone --branch v2.1.1 --depth 1 https://github.com/silviobig96/Pulso.git Pulso-2.1.1
+cd Pulso-2.1.1
 bash Instalar.command
 ~~~
 
