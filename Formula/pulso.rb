@@ -3,9 +3,9 @@ class Pulso < Formula
   desc "Lightweight menu bar monitor for power, CPU and memory on Apple silicon"
   homepage "https://github.com/silviobig96/Pulso"
   url "https://github.com/silviobig96/Pulso.git",
-      tag:      "v2.1.1",
-      revision: "890b9c134a9aa025298aeef4f6d64593449175ae"
-  version "2.1.1"
+      tag:      "v2.2.0",
+      revision: "795db95bdd1bc5a42b0de6bfd542e607824495f8"
+  version "2.2.0"
   license "MIT"
 
   depends_on arch: :arm64
@@ -20,8 +20,8 @@ class Pulso < Formula
       set -eu
       case "$*" in
         "") exec /usr/bin/open "#{opt_libexec}/Pulso.app" ;;
-        --muestra|--terminal|--pruebas) exec "#{opt_libexec}/Pulso.app/Contents/MacOS/Pulso" "$@" ;;
-        *) echo "pulso [--muestra | --terminal | --pruebas]" >&2; exit 2 ;;
+        --muestra|--terminal|--compatibilidad|--pruebas) exec "#{opt_libexec}/Pulso.app/Contents/MacOS/Pulso" "$@" ;;
+        *) echo "pulso [--muestra | --terminal | --compatibilidad | --pruebas]" >&2; exit 2 ;;
       esac
     SH
     chmod 0755, bin/"pulso"
