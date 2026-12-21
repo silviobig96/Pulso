@@ -128,12 +128,17 @@ private final class Delegate: NSObject, NSApplicationDelegate, NSPopoverDelegate
     private func update(_ r: Reading) {
         guard let b = status?.button else { return }
         let indicator = r.extra.warning.isEmpty ? "" : "! "
-        let title = indicator + model.pins.title(r.p)
+        let visible = model.pins.visible(r.p)
+        let title = indicator + visible.title(r.p)
         if lastTitle != title {
-            renderBar(b,r.p,model.pins,indicator)
+            renderBar(b,r.p,visible,indicator)
             lastTitle = title
         }
         let note = r.extra.warning.isEmpty ? "" : r.extra.warning + "\n"
+        if r.p.hasBattery == 0 {
+            b.toolTip = note + "Pulso · " + chipName(r.p.chip) + "\n" + title
+            return
+        }
         b.toolTip = note + "Pulso · " + r.headline + "\nEntrada " + qty(r.p.inputW," W") +
             " · Límite " + r.limit + "\nBatería · " + batteryText(r.p.batteryW)
     }
@@ -174,6 +179,17 @@ struct PulsoMain {
             verifyPresentation()
             return
         }
+        if CommandLine.arguments.contains("--compatibilidad") {
+            let first = pulseRead()
+            _ = pulsoHardware(first.timestamp,1)
+            Thread.sleep(forTimeInterval:2)
+            let point = pulseRead()
+            let hw = pulsoHardware(point.timestamp,1)
+            print(compatibilityReport(point,hw,major:ProcessInfo.processInfo.operatingSystemVersion.majorVersion))
+            pulsoHardwareReset()
+            pulseClose()
+            return
+        }
         if CommandLine.arguments.contains("--diagnostico") {
             let withClocks = CommandLine.arguments.contains("--frecuencias")
             for i in 0..<2 {
@@ -185,9 +201,14 @@ struct PulsoMain {
                     if pulsoProcess(index).watts > 0 { metered += 1 }
                 }
                 print("Procesos visibles \(count) · con energía positiva \(metered)")
-                print("CPU E " + qty(hw.efficiency," %") + " · CPU P " + qty(hw.performance," %") +
-                      " · GPU " + qty(hw.gpu," %") + " · Ventilador " + qty(hw.fan0," rpm",0))
-                if i == 1 {
+                var info = [chipName(point.chip)]
+                if hw.coresE > 0 { info.append("CPU E " + qty(hw.efficiency," %")) }
+                if hw.coresP > 0 { info.append("CPU P " + qty(hw.performance," %")) }
+                if hw.coresS > 0 { info.append("CPU S " + qty(hw.superUsage," %")) }
+                if hw.gpu.isFinite { info.append("GPU " + qty(hw.gpu," %")) }
+                if hw.fan0.isFinite { info.append("Ventilador " + qty(hw.fan0," rpm",0)) }
+                print(info.joined(separator:" · "))
+                if i == 1 && point.hasBattery != 0 {
                     print("Salud de batería estimada " + qty(hw.health," %",0) +
                           " · Ciclos " + qty(hw.cycles,"",0))
                 }
@@ -209,13 +230,16 @@ struct PulsoMain {
             let watch = CommandLine.arguments.contains("--terminal")
             repeat {
                 let p = pulseRead()
-                print("Mac " + qty(p.loadW," W") + "   Entrada " + qty(p.inputW," W") +
-                      "   Límite " + qty(p.limitW," W",0) + "   Batería " +
-                      qty(p.percent,"%",0) + " · " + batteryText(p.batteryW))
+                var power = "Mac " + qty(p.loadW," W")
+                if p.hasBattery != 0 {
+                    power += "   Entrada " + qty(p.inputW," W") + "   Límite " + qty(p.limitW," W",0)
+                    power += "   Batería " + qty(p.percent,"%",0) + " · " + batteryText(p.batteryW)
+                }
+                print(power)
                 print("CPU " + qty(p.cpu,"%",0) + "   RAM " + qty(p.ramGiB," GiB") +
                       "   CPU " + qty(p.cpuC," °C",0) + "   Sistema " + heatName())
                 print("CPU máx. " + qty(p.cpuHotC," °C") + "   GPU " + qty(p.gpuC," °C") +
-                      "   Batería " + qty(p.batteryC," °C"))
+                      (p.hasBattery != 0 ? "   Batería " + qty(p.batteryC," °C") : ""))
                 if watch { Thread.sleep(forTimeInterval:2) }
             } while watch
             pulseClose()

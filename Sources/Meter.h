@@ -10,6 +10,7 @@ typedef struct {
     double cpu, ramGiB, totalGiB, cpuC, cpuHotC, gpuC, batteryC;
     int cpuFromDie, peakFromDie;
     int external, fastLoad, fastInput, fastBattery;
+    int chip, hasBattery;
 } PulseSample;
 
 typedef enum {

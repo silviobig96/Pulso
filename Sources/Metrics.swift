@@ -164,8 +164,8 @@ enum Metric: String, CaseIterable, Identifiable {
         case .cpu: return "Promedio de todos los núcleos"
         case .memory: return "Uso aproximado de " + qty(p.totalGiB," GiB",0)
         case .flow: return "Positivo al cargar · negativo al descargar"
-        case .cpuTemp: return p.cpuFromDie != 0 ? "Media del chip · TCMb" : "Media de sensores M2 activos"
-        case .hottest: return p.peakFromDie != 0 ? "Punto más caliente · TCMz" : "Máxima de sensores M2 activos"
+        case .cpuTemp: return p.cpuFromDie != 0 ? "Media del chip · TCMb" : "Media de sensores activos"
+        case .hottest: return p.peakFromDie != 0 ? "Punto más caliente · TCMz" : "Máxima de sensores activos"
         case .gpuTemp: return "Media de sensores activos de la GPU"
         case .batteryTemp: return "Sensor del paquete de batería"
         }
@@ -221,6 +221,12 @@ struct Pins {
     mutating func move(_ m: Metric, by n: Int) {
         guard let i = items.firstIndex(of:m), items.indices.contains(i+n) else { return }
         items.swapAt(i,i+n)
+    }
+    func visible(_ p: PulseSample) -> Pins {
+        var copy = self
+        copy.items = items.filter { $0.available(p) }
+        if copy.items.isEmpty { copy.items = [.cpu] }
+        return copy
     }
     func title(_ p: PulseSample) -> String {
         items.map { $0.status(p) }.joined(separator:"   ")

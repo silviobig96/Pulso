@@ -28,8 +28,10 @@ struct Panel: View {
                     if ProcessInfo.processInfo.isLowPowerModeEnabled {
                         Image(systemName:"leaf.fill").foregroundStyle(.green).help("Ahorro de energía")
                     }
-                    Image(systemName:r.p.external == 1 ? "bolt.fill" : "battery.75")
-                    Text(r.battery).monospacedDigit()
+                    if r.p.hasBattery != 0 && r.p.percent.isFinite {
+                        Image(systemName:r.p.external == 1 ? "bolt.fill" : "battery.75")
+                        Text(r.battery).monospacedDigit()
+                    }
                 }
                 Button { model.settings.toggle() } label: {
                     Image(systemName:model.settings ? "checkmark.circle.fill" : "gearshape").font(.system(size:16))
@@ -44,7 +46,7 @@ struct Panel: View {
                 switch model.section {
                 case .apps: ApplicationsView(rows:r.extra.apps)
                 case .device:
-                    if let h = r.extra.hardware { DeviceView(h:h) }
+                    if let h = r.extra.hardware { DeviceView(h:h,point:r.p) }
                     else { ProgressView("Midiendo el equipo…") }
                 case .shift: ShiftView(extra:r.extra,model:model)
                 case .history: HistoryView(data:r.extra.history)
@@ -79,26 +81,34 @@ struct Panel: View {
             ForEach(Page.allCases) { item in Text(item.rawValue).tag(item) }
         }.labelsHidden().pickerStyle(.segmented)
          .onChange(of:page) { page in focus = page.metrics[0] }
-        DetailGraph(r:r,metric:focus,minutes:model.minutes).id(focus)
-        HStack {
-            Text("Historial").foregroundStyle(.secondary).font(.caption)
-            Spacer()
-            Picker("Periodo",selection:$model.minutes) {
-                ForEach([1,5,15],id:\.self) { m in Text("\(m) min").tag(m) }
-            }.controlSize(.small).pickerStyle(.segmented).labelsHidden().frame(width:204)
-        }
-        VStack(spacing:3) {
-            ForEach(page.metrics) { m in metricRow(m,r) }
+        let metrics = page.metrics.filter { r.supports($0) }
+        if let current = metrics.first(where: { $0 == focus }) ?? metrics.first {
+            DetailGraph(r:r,metric:current,minutes:model.minutes).id(current)
+            HStack {
+                Text("Historial").foregroundStyle(.secondary).font(.caption)
+                Spacer()
+                Picker("Periodo",selection:$model.minutes) {
+                    ForEach([1,5,15],id:\.self) { m in Text("\(m) min").tag(m) }
+                }.controlSize(.small).pickerStyle(.segmented).labelsHidden().frame(width:204)
+            }
+            VStack(spacing:3) {
+                ForEach(metrics) { m in metricRow(m,r,on:m == current) }
+            }
+        } else {
+            Text(page == .power ? "Sin lecturas de energía. En Recursos puedes consultar CPU y memoria." :
+                 "Este equipo aún no ofrece lecturas de temperatura.")
+                .foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
         }
         Divider()
         switch page {
-        case .power: powerSummary(r)
+        case .power:
+            if r.p.hasBattery != 0 { powerSummary(r) }
+            else if r.p.loadW.isFinite { Text("Potencia del sistema · sin datos de batería").font(.caption).foregroundStyle(.secondary) }
         case .tools: resources(r)
         case .sensors: temperatures(r)
         }
     }
-    private func metricRow(_ m: Metric,_ r: Reading) -> some View {
-        let on = m == focus
+    private func metricRow(_ m: Metric,_ r: Reading,on: Bool) -> some View {
         return Button { focus = m } label: {
             HStack(spacing:7) {
                 Image(systemName:m.symbol).foregroundStyle(m.tint).frame(width:18)

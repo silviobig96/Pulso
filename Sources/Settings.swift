@@ -9,7 +9,19 @@ struct SettingsPanel: View {
 
     private var pinOrder: [Metric] {
         let selected = model.pins.items
-        return selected + Metric.allCases.filter { !selected.contains($0) }
+        let order = selected + Metric.allCases.filter { !selected.contains($0) }
+        guard let r = model.reading else { return order }
+        return order.filter { r.supports($0) }
+    }
+    private var shownPins: [Metric] {
+        pinOrder.filter { model.pins.items.contains($0) }
+    }
+    private func moveVisible(_ m: Metric,by step: Int) {
+        let shown = shownPins
+        let saved = model.pins.items
+        guard let i = shown.firstIndex(of:m), shown.indices.contains(i+step),
+              let oldIndex = saved.firstIndex(of:m), let newIndex = saved.firstIndex(of:shown[i+step]) else { return }
+        model.pins.move(m,by:newIndex-oldIndex)
     }
     private func changeLogin(_ value: Bool) {
         problem = ""
@@ -30,7 +42,7 @@ struct SettingsPanel: View {
                     .controlSize(.small)
             }
             ScrollView(.horizontal,showsIndicators:false) {
-                Text(model.reading.map { model.pins.title($0.p) } ?? "—")
+                Text(model.reading.map { model.pins.visible($0.p).title($0.p) } ?? "—")
                     .monospacedDigit().font(.system(size:12,weight:.medium))
                     .padding(.horizontal,10).padding(.vertical,7)
             }.frame(height:30).background(.quaternary,in:RoundedRectangle(cornerRadius:8))
@@ -56,7 +68,7 @@ struct SettingsPanel: View {
             if !problem.isEmpty {
                 Text(problem).font(.caption).foregroundStyle(.secondary).lineLimit(3)
             }
-            Text("Pulso 2.1  ·  Solo local  ·  Panel cerrado cada 5 s como mínimo").font(.caption).foregroundStyle(.secondary)
+            Text("Pulso 2.2  ·  Solo local  ·  Panel cerrado cada 5 s como mínimo").font(.caption).foregroundStyle(.secondary)
         }
         .onAppear { login = SMAppService.mainApp.status }
         .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)) { _ in
@@ -74,10 +86,10 @@ struct SettingsPanel: View {
             Text(m.name).lineLimit(1)
             Spacer()
             if selected {
-                Button { model.pins.move(m,by:-1) } label: { Image(systemName:"chevron.up") }
-                    .disabled(model.pins.items.first == m).help("Mover a la izquierda")
-                Button { model.pins.move(m,by:1) } label: { Image(systemName:"chevron.down") }
-                    .disabled(model.pins.items.last == m).help("Mover a la derecha")
+                Button { moveVisible(m,by:-1) } label: { Image(systemName:"chevron.up") }
+                    .disabled(shownPins.first == m).help("Mover a la izquierda")
+                Button { moveVisible(m,by:1) } label: { Image(systemName:"chevron.down") }
+                    .disabled(shownPins.last == m).help("Mover a la derecha")
             }
             Button("Solo") { model.pins.only(m) }.disabled(single)
         }.controlSize(.small).padding(.horizontal,7).frame(height:29)

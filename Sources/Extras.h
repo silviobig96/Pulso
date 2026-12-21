@@ -13,6 +13,8 @@ typedef struct {
     double fan0, fan1, compressed, swap, diskRead, diskWrite, down, up;
     double health, cycles, ownCPU, ownMiB;
     int pressure;
+    int chip, coresE, coresP, coresS, verified;
+    double superUsage;
 } PulseHardware;
 typedef struct { double measured, wh, demand, remaining, finishWh, hours; } PulsePlan;
 int pulsoApps(double now);
@@ -20,6 +22,7 @@ PulseProcess pulsoProcess(int index);
 void pulsoAppsReset(void);
 PulseHardware pulsoHardware(double now, int frequencies);
 void pulsoHardwareReset(void);
+int pulsoChipID(void);
 double pulsoFan(int number, double now);
 void pulsoHealth(double *percent, double *cycles);
 void pulsoClocks(PulseHardware *metrics, int active);

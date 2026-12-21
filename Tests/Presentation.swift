@@ -9,6 +9,7 @@ func verifyPresentation() {
     precondition(Pins(saved:["cpu","cpu","future"],legacyCompact:false).items == [.cpu])
     precondition(Pins(saved:[],legacyCompact:false).items == Pins.standard)
     var p = PulseSample()
+    p.hasBattery=1; p.chip=22
     p.loadW=19.1; p.cpu=9; p.ramGiB=17.5; p.cpuC=48; p.gpuC=42; p.batteryC=30
     p.percent=100; p.inputW=20; p.batteryW=0.9; p.cpuHotC=54; p.fastLoad=1
     for i in 1..<(1 << keys.count) {
@@ -26,6 +27,21 @@ func verifyPresentation() {
     precondition(test.items == [.memory,.gpuTemp])
     test.move(.memory,by:-1)
     precondition(test.items == [.memory,.gpuTemp])
+    var desktop = p
+    desktop.hasBattery=0; desktop.gpuC=Double.nan; desktop.loadW=Double.nan
+    let single = Pins(saved:["level"],legacyCompact:false)
+    precondition(single.visible(desktop).items == [.cpu] && single.visible(p).items == [.level])
+    precondition(test.visible(desktop).items == [.memory] && test.items == [.memory,.gpuTemp])
+    precondition(!Metric.input.available(desktop) && !Metric.flow.available(desktop))
+    precondition(!Metric.batteryTemp.available(desktop) && !Metric.watts.available(desktop))
+    precondition(chipName(22) == "Apple M2 Max" && chipName(181) == "Apple A18 Pro")
+    precondition(chipName(60) == "Apple M6" && chipName(99) == "Apple Silicon")
+    var h = PulseHardware()
+    h.coresE=4; h.coresP=8; h.verified=1
+    h.fan0=Double.nan; h.fan1=Double.nan; h.cycles=24381
+    let report = compatibilityReport(p,h,major:15)
+    precondition(report.contains("4/8/0") && report.contains("Apple M2 Max"))
+    precondition(!report.contains("24381") && !report.contains("19,1") && !report.contains("/Users"))
     var a=p, b=p, c=p
     a.timestamp=0; b.timestamp=10; c.timestamp=40
     a.loadW=20; b.loadW=40; c.loadW=80

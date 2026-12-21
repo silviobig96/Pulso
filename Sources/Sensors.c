@@ -1,4 +1,4 @@
-#include "Core.h"
+#include "Compatibility.h"
 #ifdef PULSO_TEST_HOST
 #include "FakeHost.h"
 #else
@@ -34,11 +34,47 @@ typedef struct {
 #define KEY(s) {.name=(s)}
 static Sensor sensors[] = {
     KEY("PSTR"), KEY("PDTR"), KEY("B0AV"), KEY("B0AC"),
-    KEY("Tp01"), KEY("Tp05"), KEY("Tp09"), KEY("Tp0D"),
-    KEY("Tp0X"), KEY("Tp0b"), KEY("Tp0f"), KEY("Tp0j"),
-    KEY("Tp1h"), KEY("Tp1t"), KEY("Tp1p"), KEY("Tp1l"),
-    KEY("TCMb"), KEY("TCMz"), KEY("Tg0f"), KEY("Tg0j"), KEY("F0Ac"), KEY("F1Ac")
+    KEY("TCMb"), KEY("TCMz"), KEY("F0Ac"), KEY("F1Ac"), KEY("FNum")
 };
+/* Bounded lists of four-byte SMC keys. Missing keys use readKey's backoff.
+   See COMPATIBILIDAD.md for provenance and limits. */
+enum { maxSensors=24 };
+static Sensor cpuKeys[maxSensors], gpuKeys[maxSensors];
+static int nCPU,nGPU,chipID,fanCount=-1;
+int pulsoChipID(void) { return chipID; }
+static int configure(Sensor *keys,const char *names) {
+    size_t n=strlen(names);
+    if (n%4 || n>4*maxSensors) return 0;
+    for (size_t i=0;i<n/4;i++) keys[i]=(Sensor)KEY(names+4*i);
+    return (int)(n/4);
+}
+static void profile(int chip) {
+    const char *cpu="", *gpu="";
+    switch (chip/10) {
+        case 1:
+            cpu="Tp01Tp05Tp0DTp0HTp0LTp0PTp0XTp0bTp09Tp0T";
+            gpu="Tg05Tg0DTg0LTg0T"; break;
+        case 2:
+            cpu="Tp01Tp05Tp09Tp0DTp0XTp0bTp0fTp0jTp1hTp1tTp1pTp1l";
+            gpu="Tg0fTg0j"; break;
+        case 3:
+            cpu="Tp04Tp05Tp06Tp0CTp0DTp0ETp0KTp0LTp0MTp0aTp0bTp0cTe04Te05Te06Te0GTe0HTe0ITe0PTe0QTe0RTe0STe0T";
+            gpu="Tg04Tg05Tg0CTg0DTg0KTg0L"; break;
+        case 4:
+            cpu="Tp01Tp05Tp09Tp0DTp0VTp0YTp0bTp0eTe05Te0STe09Te0H";
+            gpu=chip==40 ? "Tg0GTg0HTg0KTg0LTg0dTg0eTg0jTg0k" : "Tg1UTg1kTg0KTg0LTg0dTg0eTg0jTg0k"; break;
+        case 5:
+            cpu="Tp00Tp04Tp08Tp0CTp0GTp0KTp0OTp0RTp0UTp0XTp0aTp0dTp0gTp0jTp0mTp0pTp0uTp0y";
+            gpu="Tg04Tg05Tg0CTg0DTg0GTg0HTg0KTg0L"; break;
+        case 6: /* Candidate keys only, no exhaustive SMC scans. */
+            cpu="Tp00Tp01Tp04Tp05Tp08Tp09Tp0CTp0DTe04Te05Te06Te0RTe0STe0T";
+            gpu="Tg04Tg05Tg0CTg0DTg0GTg0HTg0KTg0L"; break;
+        case 18:
+            cpu="Tp00Tp04Tp08Tp0CTp0ETp0lTp0pTp0tTe04Te05Te06Te0RTe0STe0T";
+            gpu="Tg04Tg05Tg0CTg0DTg0KTg0LTg0dTg0e"; break;
+    }
+    nCPU=configure(cpuKeys,cpu); nGPU=configure(gpuKeys,gpu);
+}
 #define NKEYS (sizeof(sensors)/sizeof(sensors[0]))
 static io_connect_t smc;
 static io_service_t battery;
@@ -48,7 +84,7 @@ static double lastC=NAN, lastPeak=NAN, lastGPU=NAN, lastBattery=NAN;
 static int aggregateCPU, aggregatePeak;
 static io_service_t pack;
 static uint32_t prev[4];
-static int haveCPU, isM2;
+static int haveCPU;
 static double memorySize=NAN;
 
 static bool readKey(Sensor *s, double time, Packet *out) {
@@ -71,9 +107,15 @@ static bool readKey(Sensor *s, double time, Packet *out) {
     }
     return true;
 }
-static double scalar(int idx, double t) {
-    Packet o={0}; Sensor *s=&sensors[idx];
+static double sensorValue(Sensor *s, double t) {
+    Packet o={0};
     return readKey(s,t,&o) ? decodeScalar(s->kind,s->length,o.data) : NAN;
+}
+static double scalar(int idx,double t) { return sensorValue(&sensors[idx],t); }
+static double groupTemperature(Sensor *keys,int n,double now,double *peak) {
+    double values[maxSensors]={0};
+    for (int i=0;i<n;i++) values[i]=sensorValue(&keys[i],now);
+    return thermalMean(values,n,peak);
 }
 static void connectSMC(double now) {
     if (smc || now < retryOpen) return;
@@ -139,26 +181,21 @@ static void readThermals(PulseSample *p, CFDictionaryRef b, CFDictionaryRef bd) 
     double t=p->timestamp;
     if (t>=nextThermal) {
         nextThermal=t+5.0;
-        lastC=dieC(scalar(16,t));        /* CPU die average */
-        lastPeak=dieC(scalar(17,t));     /* CPU die maximum */
+        lastC=chipID/10==6 ? NAN : dieC(scalar(4,t));        /* CPU die average */
+        lastPeak=chipID/10==6 ? NAN : dieC(scalar(5,t));     /* CPU die maximum */
         aggregateCPU=isfinite(lastC); aggregatePeak=isfinite(lastPeak);
-        lastGPU=NAN;
-        if (isM2 && (!aggregateCPU || !aggregatePeak)) {
-            double cores[12], maximum=NAN;
-            for (int i=0;i<12;i++) cores[i]=scalar(i+4,t);
-            double mean=thermalMean(cores,12,&maximum);
+        if (!aggregateCPU || !aggregatePeak) {
+            double maximum=NAN;
+            double mean=groupTemperature(cpuKeys,nCPU,t,&maximum);
             if (!aggregateCPU) lastC=mean;
             if (!aggregatePeak) lastPeak=maximum;
         }
         /* Reject contradictory max readings instead of displaying a fake peak. */
         if (isfinite(lastC) && lastPeak<lastC) { lastPeak=NAN; aggregatePeak=0; }
-        if (isM2) {
-            double gpu[]={scalar(18,t),scalar(19,t)};
-            lastGPU=thermalMean(gpu,2,NULL);
-        }
-        lastBattery=readPackC(b,bd,t);
+        lastGPU=groupTemperature(gpuKeys,nGPU,t,NULL);
+        lastBattery=b ? readPackC(b,bd,t) : NAN;
     }
-    p->cpuC=lastC; p->cpuHotC=lastPeak; p->gpuC=lastGPU; p->batteryC=lastBattery;
+    p->cpuC=lastC; p->cpuHotC=lastPeak; p->gpuC=lastGPU; p->batteryC=b ? lastBattery : NAN;
     p->cpuFromDie=aggregateCPU; p->peakFromDie=aggregatePeak;
 }
 static void readPower(PulseSample *p) {
@@ -176,6 +213,14 @@ static void readPower(PulseSample *p) {
     p->loadW=validValue(scalar(0,t),0.05,500);
     p->fastLoad=isfinite(p->loadW);
     if (!p->fastLoad) p->loadW=validValue(fromMW(number(tl,CFSTR("SystemLoad"))),0.05,500);
+    p->hasBattery=b && number(b,CFSTR("BatteryInstalled"))!=0;
+    if (!p->hasBattery) {
+        p->inputW=p->limitW=p->percent=p->batteryW=NAN;
+        p->external=-1;
+        readThermals(p,NULL,NULL);
+        if (b) CFRelease(b);
+        return;
+    }
     p->inputW=p->external==0?NAN:validValue(scalar(1,t),0,500);
     p->fastInput=isfinite(p->inputW);
     if (!p->fastInput && p->external!=0) p->inputW=fromMW(number(tl,CFSTR("SystemPowerIn")));
@@ -210,8 +255,10 @@ static void readHost(PulseSample *p) {
         uint64_t ram=0; size_t n=sizeof ram;
         if (!sysctlbyname("hw.memsize",&ram,&n,NULL,0) && ram>0) memorySize=ram/1073741824.0;
         char chip[128]={0}; n=sizeof chip - 1;
-        isM2=!sysctlbyname("machdep.cpu.brand_string",chip,&n,NULL,0) && strstr(chip,"Apple M2")!=NULL;
+        chipID=sysctlbyname("machdep.cpu.brand_string",chip,&n,NULL,0) ? 0 : pulseIdentify(chip);
+        profile(chipID);
     }
+    p->chip=chipID;
     p->cpu=NAN; p->ramGiB=NAN; p->totalGiB=memorySize;
     host_cpu_load_info_data_t cpu={0};
     mach_msg_type_number_t n=HOST_CPU_LOAD_INFO_COUNT;
@@ -242,12 +289,21 @@ void pulseClose(void) {
     if (pack) { IOObjectRelease(pack); pack=0; }
     if (host) { mach_port_deallocate(mach_task_self(),host); host=0; }
     for (size_t k=0;k<NKEYS;k++) { sensors[k].retry=0; sensors[k].length=0; }
+    chipID=nCPU=nGPU=0; fanCount=-1; memorySize=NAN;
     haveCPU=0; retryOpen=nextThermal=retryPack=0; lastC=lastPeak=lastGPU=lastBattery=NAN;
     pulseClear();
 }
 
 double pulsoFan(int number,double now) {
-    return number>=0 && number<2 ? validValue(scalar(20+number,now),0,12000) : NAN;
+    if (number<0 || number>1) return NAN;
+    if (fanCount<0 && smc) {
+        Packet value={0};
+        if (readKey(&sensors[8],now,&value)) {
+            fanCount=sensors[8].length==1 && sensors[8].kind==code4("ui8 ") ? value.data[0] : 2;
+        }
+    }
+    if (fanCount>=0 && number>=fanCount) return NAN;
+    return validValue(scalar(6+number,now),0,12000);
 }
 /* Some systems publish capacities inside BatteryData. MaxCapacity alone
    can be a normalized charge percentage, so it is never used here. */
@@ -268,7 +324,10 @@ static void readHealth(CFDictionaryRef b,double *percent,double *cycles) {
 void pulsoHealth(double *percent,double *cycles) {
     *percent=NAN; *cycles=NAN;
     CFMutableDictionaryRef b=readRegistry();
-    if (b) { readHealth(b,percent,cycles); CFRelease(b); }
+    if (!b) return;
+    if (number(b,CFSTR("BatteryInstalled"))==0) { CFRelease(b); return; }
+    readHealth(b,percent,cycles);
+    CFRelease(b);
     if (pack && (!isfinite(*percent) || !isfinite(*cycles))) {
         CFMutableDictionaryRef d=NULL;
         if (IORegistryEntryCreateCFProperties(pack,&d,kCFAllocatorDefault,0)==KERN_SUCCESS && d) {

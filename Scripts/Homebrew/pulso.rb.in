@@ -20,8 +20,8 @@ class Pulso < Formula
       set -eu
       case "$*" in
         "") exec /usr/bin/open "#{opt_libexec}/Pulso.app" ;;
-        --muestra|--terminal|--pruebas) exec "#{opt_libexec}/Pulso.app/Contents/MacOS/Pulso" "$@" ;;
-        *) echo "pulso [--muestra | --terminal | --pruebas]" >&2; exit 2 ;;
+        --muestra|--terminal|--compatibilidad|--pruebas) exec "#{opt_libexec}/Pulso.app/Contents/MacOS/Pulso" "$@" ;;
+        *) echo "pulso [--muestra | --terminal | --compatibilidad | --pruebas]" >&2; exit 2 ;;
       esac
     SH
     chmod 0755, bin/"pulso"

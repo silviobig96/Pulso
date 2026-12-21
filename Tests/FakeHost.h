@@ -24,6 +24,9 @@ enum {kCFNumberSInt64Type=0,HOST_CPU_LOAD_INFO,HOST_CPU_LOAD_INFO_COUNT,HOST_VM_
 #define kIOMainPortDefault 0
 #define KERN_SUCCESS 0
 static int mode, counter;
+static const char *fakeBrand="Apple M2 Max";
+static int noBattery, noFans;
+static uint32_t sampleCPU,sampleGPU;
 static const int64_t zero=0,one=1,twenty=20000,v=12000,load=19100,lim=60,full=100,ma=-500;
 static const int dict=17, child=18;
 static const int64_t temp=3079;
@@ -55,7 +58,7 @@ static void CFRelease(CFTypeRef n){}
 static void IOObjectRelease(int n){}
 static void IOServiceClose(int n){}
 static const char *IOServiceMatching(const char*n){return n;}
-static int IOServiceGetMatchingService(int p,const char*n){return mode==3?0:(!strcmp(n,"AppleSmartBatteryPack")?2:1);}
+static int IOServiceGetMatchingService(int p,const char*n){return (noBattery||mode==3)?0:(!strcmp(n,"AppleSmartBatteryPack")?2:1);}
 static int IOServiceGetMatchingServices(int p,const char*n,io_iterator_t*r){*r=1;return mode==0 || mode>=4?0:1;}
 static int IOIteratorNext(io_iterator_t i){return 1;}
 static void IORegistryEntryGetName(int s,char *n){strcpy(n,"AppleSMCKeysEndpoint");}
@@ -65,7 +68,7 @@ static int IORegistryEntryCreateCFProperties(int s,CFMutableDictionaryRef*p,void
 static int mach_host_self(void){return 1;}
 static void mach_port_deallocate(int self, int h){}
 static int sysctlbyname(const char*k,void*data,size_t*n,void*in,size_t z) {
- if (!strcmp(k,"hw.memsize")) *(uint64_t*)data=32ULL<<30; else strcpy(data,"Apple M2 Max");
+ if (!strcmp(k,"hw.memsize")) *(uint64_t*)data=32ULL<<30; else strcpy(data,fakeBrand);
  return 0;
 }
 static int host_statistics(int h,int i,host_info_t ptr,mach_msg_type_number_t *n) {
@@ -83,6 +86,15 @@ static int IOConnectCallStructMethod(int s,int selector,const void*in,size_t len
  uint32_t k=*(const uint32_t*)in;
  assert(u[42]==5||u[42]==9);
  int isV=k==0x42304156, isA=k==0x42304143;
+ if(noBattery) assert(!isV && !isA && k!=code4("PDTR"));
+ if(noFans && k==code4("FNum")) {
+    if(u[42]==9) {
+        uint32_t info[2]={1,code4("ui8 ")};
+        memcpy(o+28,info,8);
+    } else o[48]=0;
+    return 0;
+ }
+ if(noFans) assert(k!=code4("F0Ac") && k!=code4("F1Ac"));
  if(u[42]==9) {
   uint32_t info[2]={(isV||isA)?2:4, isV?0x75693136:(isA?0x73693136:0x666c7420)};
   memcpy(o+28,info,8);
@@ -92,6 +104,8 @@ static int IOConnectCallStructMethod(int s,int selector,const void*in,size_t len
    float val=k==0x50535452?29.25:(k==0x50445452?17.25:50.0);
    if ((k>>24)=='T' && mode>=4) {
        val=6.7f;
+       if (k==sampleCPU) val=54;
+       if (k==sampleGPU) val=38;
        if (mode==5 && k==0x54703031) val=42;
        if (mode==5 && k==0x54703035) val=48;
        if (mode==5 && k==0x54673066) val=40;

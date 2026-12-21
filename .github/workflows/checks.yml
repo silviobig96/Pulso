@@ -15,6 +15,10 @@ jobs:
           persist-credentials: false
       - run: bash Tests/run.sh
   macos:
+    # A release pushes main and its tag together. Keep their macOS jobs in one queue.
+    concurrency:
+      group: pulso-macos-${{ github.event_name == 'push' && 'push' || github.run_id }}
+      queue: max
     runs-on: macos-15
     timeout-minutes: 12
     steps:
@@ -25,6 +29,7 @@ jobs:
       - run: bash Iniciar.command --solo-compilar
       - run: codesign --verify --strict build/Pulso.app
       - run: ./build/Pulso.app/Contents/MacOS/Pulso --diagnostico
+      - run: ./build/Pulso.app/Contents/MacOS/Pulso --compatibilidad
       - run: ruby -c Scripts/Homebrew/pulso.rb.in
       - name: Verificar fórmula de Homebrew si ya fue generada
         run: |

@@ -80,13 +80,16 @@ static void loadTable(io_service_t pm,int i,CFStringRef key) {
     }
     CFRelease(d);
 }
-static void start(void) {
+static void start(int chip) {
     tried=1;
     if (!symbols()) return;
     io_registry_entry_t pm=IORegistryEntryFromPath(kIOMainPortDefault,"IODeviceTree:/arm-io/pmgr");
     if (!pm) return;
-    loadTable(pm,0,CFSTR("voltage-states1-sram"));
-    loadTable(pm,1,CFSTR("voltage-states5-sram"));
+    /* Only label legacy CPU channels on families with that layout. */
+    if (chip>=10 && chip<50) {
+        loadTable(pm,0,CFSTR("voltage-states1-sram"));
+        loadTable(pm,1,CFSTR("voltage-states5-sram"));
+    }
     loadTable(pm,2,CFSTR("voltage-states9"));
     IOObjectRelease(pm);
     for (int i=0;i<2;i++) {
@@ -106,7 +109,7 @@ static int group(CFStringRef name,int gpu) {
     if (CFStringHasPrefix(name,CFSTR("PCPU"))) return 1;
     return -1;
 }
-/* GPUPH on the M2 Max exposes OFF and P1..P15 for eight clock entries.
+/* GPUPH can expose OFF and P1..P15 for eight or thirteen clock entries.
    Validate every label, even if its residency is zero. P1 maps to entry 0.
    The extra suffix is harmless only when none of it accrued any time. */
 static int gpuLabelMatches(CFStringRef label,int index) {
@@ -141,7 +144,7 @@ static void collect(Stream *s,int gpu,double *sum,double *time) {
         }
         int n=count(d),used=0;
         if (n<1 || n>70) continue;
-        int padded=gpu && n==16 && tables[g].count==8;
+        int padded=gpu && n==16 && (tables[g].count==8 || tables[g].count==13);
         double num=0,den=0;
         for (int j=0;j<n;j++) {
             CFStringRef label=state(d,j);
@@ -179,7 +182,7 @@ void pulsoClocks(PulseHardware *h,int active) {
         ready=tried=0;
         return;
     }
-    if (!tried) start();
+    if (!tried) start(h->chip);
     if (!ready) return;
     double sum[3]={0},time[3]={0};
     for (int i=0;i<2;i++) collect(&streams[i],i,sum,time);

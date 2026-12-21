@@ -20,25 +20,27 @@ Valida que arranque. Abre Apps dos intervalos y compara con Monitor de Actividad
 
 ## 2. Confirma los fuentes
 
-Estos comandos cubren el cambio de 2.1.0 a 2.1.1. Revisa primero el índice y verifica que solo vayas a incluir los archivos del cambio.
+Estos comandos cubren el cambio de 2.1.1 a 2.2.0. Comprueba que ambos README indiquen la versión y la etiqueta que vas a publicar. Revisa primero el índice y verifica que solo vayas a incluir los archivos del cambio.
 
 ~~~bash
 git status --short --branch
-git add Info.plist Sources/Clocks.c Tests/FakeClocks.h Tests/SimulatedClocks.c Tests/run.sh
-git add GUIA.md DISTRIBUCION.md README.md README.en.md RELEASE-2.1.1.md
+git add Info.plist .github/workflows/checks.yml Scripts/Homebrew/pulso.rb.in COMPATIBILIDAD.md
+git add Sources/{App.swift,Clocks.c,Compatibility.h,Compatibility.swift,Extras.h,Hardware.c,Meter.h,Metrics.swift,Panel.swift,Sections.swift,Sensors.c,Settings.swift}
+git add Tests/{FakeHost.h,Presentation.swift,Simulated.c,SimulatedClocks.c,Topology.c,run.sh}
+git add GUIA.md DISTRIBUCION.md README.md README.en.md RELEASE-2.2.0.md
 git diff --cached --check
 git diff --cached --stat
-git commit -m "Pulso 2.1.1 · Corregir la estimación de frecuencia de GPU"
+git commit -m "Pulso 2.2.0 · Adaptar sensores y grupos de CPU a cada equipo"
 ~~~
 
 Si usas una rama de desarrollo, integra y comprueba los fuentes en tu rama principal antes del paso siguiente. Para probar con GitHub Actions primero, sube la rama de desarrollo y espera que las pruebas de macOS pasen.
 
 ## 3. Prepara la fórmula
 
-En tu rama principal, con los cambios de fuentes confirmados y la etiqueta todavía libre, ejecuta lo siguiente. Si ya publicaste v2.1.1, incrementa antes la versión en Info.plist y usa siempre la nueva etiqueta. Evita cambiar etiquetas ya publicadas.
+En tu rama principal, con los cambios de fuentes confirmados y la etiqueta todavía libre, ejecuta lo siguiente. Si ya publicaste v2.2.0, incrementa antes la versión en Info.plist y usa siempre la nueva etiqueta. Evita cambiar etiquetas ya publicadas.
 
 ~~~bash
-git tag v2.1.1 &&
+git tag v2.2.0 &&
 bash Preparar-Homebrew.command &&
 git add Formula/pulso.rb HOMEBREW.md &&
 git diff --cached --check &&
@@ -52,8 +54,8 @@ Si origin no apunta a GitHub, puedes pasar la URL HTTPS de tu repositorio como �
 Estos comandos envían el código y la etiqueta a GitHub. Se presupone que tu rama principal se llama main. Si tiene otro nombre, usa el correcto.
 
 ~~~bash
-git commit -m "Publicar la fórmula de Homebrew para Pulso 2.1.1" &&
-git push --atomic origin refs/heads/main refs/tags/v2.1.1
+git commit -m "Publicar la fórmula de Homebrew para Pulso 2.2.0" &&
+git push --atomic origin refs/heads/main refs/tags/v2.2.0
 cat HOMEBREW.md
 ~~~
 
@@ -61,9 +63,9 @@ Comparte los comandos generados en **HOMEBREW.md** en la rama principal. Para ve
 
 ## 5. Comprueba la instalación y anuncia la versión
 
-Revisa las comprobaciones de **Pulso** en GitHub Actions. En un repositorio público puedes ejecutar también **Actions → Probar Homebrew → Run workflow** desde la rama principal. Este flujo instala la fórmula publicada en una Mac temporal, ejecuta la prueba de la app, verifica la firma local y desinstala la fórmula. Lee el tap público de la rama predeterminada, aunque elijas otra rama en la interfaz. La prueba necesita que la fórmula y la etiqueta ya estén en GitHub.
+Comprueba que **Pulso** pase en la rama principal y en la etiqueta. Los trabajos de macOS de cada envío se procesan de uno en uno para evitar solicitar dos máquinas a la vez. Si GitHub cancela uno antes de asignar una máquina, reintenta únicamente ese trabajo. Si llegó a ejecutar pasos, revisa el error antes de repetirlo. En un repositorio público puedes ejecutar también **Actions → Probar Homebrew → Run workflow** desde la rama principal. Este flujo instala la fórmula publicada en una Mac temporal, ejecuta la prueba de la app, verifica la firma local y desinstala la fórmula. Lee el tap público de la rama predeterminada, aunque elijas otra rama en la interfaz. La prueba necesita que la fórmula y la etiqueta ya estén en GitHub.
 
-Cuando pasen las comprobaciones, en **Releases → Draft a new release** selecciona la etiqueta existente `v2.1.1`, usa el título **Pulso 2.1.1** y pega el contenido de [las notas bilingües](RELEASE-2.1.1.md). Publica el código fuente. Puedes omitir el paquete de pruebas local. Si cambias de repositorio, actualiza las URLs y los comandos de los dos README y de las notas antes de publicarlos.
+Cuando pasen las comprobaciones, en **Releases → Draft a new release** selecciona la etiqueta existente `v2.2.0`, usa el título **Pulso 2.2.0** y pega el contenido de [las notas bilingües](RELEASE-2.2.0.md). Publica el código fuente. Puedes omitir el paquete de pruebas local. Si cambias de repositorio, actualiza las URLs y los comandos de los dos README y de las notas antes de publicarlos.
 
 Homebrew administra su propia copia. Evita abrir simultáneamente la copia de ~/Applications y la de Homebrew. Para volver a la versión anterior, cierra Pulso y usa el respaldo que imprimió Instalar.command.
 

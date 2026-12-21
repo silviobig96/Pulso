@@ -81,6 +81,12 @@ int main(void) {
     check("reactivación segunda muestra",1398);
     tables[2].mhz[7]=1401;
     check("usar el valor real de la tabla del equipo",1401);
+    tables[2].count=13;
+    for (int i=8;i<13;i++) tables[2].mhz[i]=1410+10*(i-8);
+    duration[8]=0; duration[13]=3;
+    check("tabla de 13 entradas",1450);
+    duration[14]=1; check("P14 sin correspondencia",NAN);
+    duration[14]=duration[13]=0; duration[8]=1; tables[2].count=8;
     channelLabel="GPU0";
     check("ignorar canales distintos de GPUPH",NAN);
     /* Never relax the state-count check for either CPU cluster. */

@@ -1,4 +1,4 @@
-# Pulso 2.1 · Guía de uso
+# Pulso 2.2 · Guía de uso
 
 ## Lo que consume Pulso
 
@@ -26,13 +26,13 @@ La suma de watts por aplicación no cubre pantalla, periféricos ni necesariamen
 
 ## Equipo
 
-El disco usa las estadísticas de almacenamiento que publica IOKit. La red suma las interfaces en*, típicamente Wi-Fi y Ethernet. Cambiar interfaces o discos puede causar picos. Para el uso de CPU por grupo se supone que los núcleos de eficiencia aparecen primero. La salud de batería compara capacidad nominal o bruta con la de diseño. Puede diferir de la cifra de macOS.
+El disco usa las estadísticas de almacenamiento que publica IOKit. La red suma las interfaces en*, típicamente Wi-Fi y Ethernet. Cambiar interfaces o discos puede causar picos. Pulso consulta los grupos de CPU disponibles. En **Equipo** puedes copiar un informe local de [compatibilidad](COMPATIBILIDAD.md). La salud de batería compara capacidad nominal o bruta con la de diseño. Puede diferir de la cifra de macOS.
 
 Las frecuencias experimentales usan IOReport y tablas de voltaje del propio equipo. Si son compatibles, se muestra la media de los estados activos solicitados en MHz. Puede diferir de la frecuencia efectiva con regulación térmica. Estas interfaces pueden cambiar.
 
 En algunas Mac con M2 Max aparecen 15 estados de GPU y 8 frecuencias. A partir de 2.1.1, cuando el canal GPUPH presenta exactamente OFF seguido de P1 a P15 y la tabla tiene ocho entradas consecutivas, Pulso asocia P1 a P8 con esas entradas en orden. Calcula la media de los MHz ponderada por el tiempo de actividad y excluye el reposo. Si alguno de los estados P9 a P15 registra tiempo o falta una etiqueta, omite el intervalo. El uso de GPU se obtiene por separado.
 
-Para probarlo, activa **Equipo → Frecuencias estimadas** y deja el panel abierto durante dos lecturas. Con la GPU en reposo puede aparecer una raya. En una captura de dos segundos con actividad en P1 a P4, el cálculo dio unos 456 MHz. La cifra cambia con la tarea y es una estimación.
+Para probarlo, activa **Equipo → Frecuencias estimadas** y deja el panel abierto durante dos lecturas. En reposo puede ocultarse el valor en MHz. En una captura de dos segundos con actividad en P1 a P4, el cálculo dio unos 456 MHz. La cifra cambia con la tarea y es una estimación.
 
 ## Jornada y autonomía
 
@@ -87,7 +87,7 @@ Elige muestreo de 2, 5 o 10 segundos. Con el panel cerrado se usa un mínimo de 
 Los sensores opcionales del SMC y las propiedades de AppleSmartBattery son interfaces no documentadas. Pueden cambiar entre equipos y versiones de macOS. La app marca con **≈** las lecturas más lentas de potencia de la barra y muestra **—** cuando falta un dato. No emplea estimaciones por proceso para inventar la potencia del sistema.
 
 - La potencia usa PSTR y PDTR. Como alternativa se leen SystemLoad y SystemPowerIn en PowerTelemetryData. El flujo se calcula con tensión y corriente del paquete, con alternativas del registro cuando están disponibles. No todos los sensores actualizan simultáneamente.
-- Para CPU se priorizan las claves agregadas TCMb y TCMz. La familia M2 incluye una alternativa con sensores Tp y sensores de GPU Tg. El rango aceptado por sensor de chip es de 15 a 125 °C. Es una heurística para descartar lecturas de sensores en reposo, como 6,7 °C. Puede omitir temperaturas reales en entornos muy fríos. Si todos fallan, se muestra una raya.
+- Pulso usa las claves agregadas de CPU o listas breves por familia con sensores Tp, Te y Tg. El rango aceptado por sensor de chip es de 15 a 125 °C. Es una heurística para descartar lecturas de sensores en reposo, como 6,7 °C. Puede omitir temperaturas reales en entornos muy fríos. Cuando una métrica queda sin lectura, la gráfica conserva el intervalo vacío. Si no hay datos recientes, la fila se oculta. Si ninguna métrica fijada está disponible, la barra muestra la CPU sin cambiar la selección.
 - La batería usa Temperature en el registro o en BatteryData de AppleSmartBatteryPack. La interpretación en centésimas de grado es orientativa. El estado térmico general de macOS es independiente.
 - La memoria estima las páginas internas menos las purgables y añade las cableadas y comprimidas. Puede diferir del Monitor de Actividad. El uso de CPU necesita dos muestras.
 

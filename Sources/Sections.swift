@@ -143,34 +143,38 @@ struct ApplicationsView: View {
 }
 struct DeviceView: View {
     let h: PulseHardware
+    let point: PulseSample
+    @State private var copyResult = ""
     @AppStorage("clocks") private var clocks = false
     private var pressure: String {
         switch h.pressure { case 1: return "Normal"; case 2: return "Elevada"; case 4: return "Crítica"; default: return "—" }
     }
     private func chip(_ pct: Double,_ freq: Double) -> String {
-        qty(pct," %") + (clocks ? "  ·  " + qty(freq," MHz",0) : "")
+        qty(pct," %") + (clocks && freq.isFinite ? "  ·  " + qty(freq," MHz",0) : "")
     }
     var body: some View {
         ScrollView {
             VStack(alignment:.leading,spacing:8) {
                 Group {
-                    Text("Actividad del chip").font(.headline)
-                    Pair("CPU · eficiencia",chip(h.efficiency,h.mhzE))
-                    Pair("CPU · rendimiento",chip(h.performance,h.mhzP))
-                    Pair("GPU global",chip(h.gpu,h.mhzGPU))
+                    Text(chipName(h.chip)).font(.headline)
+                    if h.coresE > 0 { Pair("Eficiencia · \(h.coresE)",chip(h.efficiency,h.mhzE)) }
+                    if h.coresP > 0 { Pair("Rendimiento · \(h.coresP)",chip(h.performance,h.mhzP)) }
+                    if h.coresS > 0 { Pair("Super · \(h.coresS)",qty(h.superUsage," %")) }
+                    if h.gpu.isFinite { Pair("GPU global",chip(h.gpu,h.mhzGPU)) }
                     Toggle("Frecuencias estimadas · experimental",isOn:$clocks).toggleStyle(.checkbox).font(.caption)
-                    if clocks { Hint("Media en estados activos. Los canales incompatibles o en reposo quedan en blanco.") }
+                    if clocks { Hint("Media en estados activos. Solo se muestran los MHz con datos suficientes.") }
                     Divider()
                 }
                 Group {
-                    Pair("Ventiladores",qty(h.fan0," rpm",0) + "  ·  " + qty(h.fan1," rpm",0))
+                    let fans = [h.fan0,h.fan1].filter { $0.isFinite }.map { qty($0," rpm",0) }
+                    if !fans.isEmpty { Pair(fans.count == 1 ? "Ventilador" : "Ventiladores",fans.joined(separator:"  ·  ")) }
                     Pair("Presión de memoria",pressure)
                     Pair("Comprimida · swap",qty(h.compressed," GiB") + "  ·  " + qty(h.swap," GiB"))
                     Pair("Disco · lectura / escritura",qty(h.diskRead,"") + " / " + qty(h.diskWrite," MB/s"))
                     Pair("Red · bajada / subida",qty(h.down,"") + " / " + qty(h.up," MB/s"))
                     if h.health.isFinite {
-                        Pair("Batería · salud aprox.",qty(h.health," %",0) + "  ·  " + qty(h.cycles," ciclos",0))
-                    } else {
+                        Pair("Batería · salud aprox.",qty(h.health," %",0) + (h.cycles.isFinite ? "  ·  " + qty(h.cycles," ciclos",0) : ""))
+                    } else if h.cycles.isFinite {
                         Pair("Ciclos de batería",qty(h.cycles,"",0))
                     }
                     Divider()
@@ -178,6 +182,17 @@ struct DeviceView: View {
                 Text("Pulso con este panel abierto").font(.headline)
                 Pair("CPU · memoria física",qty(h.ownCPU," %") + "  ·  " + qty(h.ownMiB," MiB"))
                 Hint("100 % de CPU equivale aquí a un núcleo. Las tasas necesitan dos lecturas. La actividad por grupo de núcleos es aproximada.")
+                Divider()
+                HStack {
+                    Button("Copiar diagnóstico de compatibilidad") {
+                        let text = compatibilityReport(point,h,major:ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
+                        let clipboard = NSPasteboard.general
+                        clipboard.clearContents()
+                        copyResult = clipboard.setString(text,forType:.string) ? "Copiado" : "Error al copiar"
+                    }.controlSize(.small)
+                    Text(copyResult).font(.caption).foregroundStyle(.secondary)
+                }
+                Hint("Incluye chip, versión principal de macOS, grupos de CPU y sensores con lectura. Se copia localmente y tú decides si lo compartes.")
             }
         }
     }

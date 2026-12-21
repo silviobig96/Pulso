@@ -42,5 +42,28 @@ int main(void){
  mode=0; pulsoHealth(&health,&cycles);
  assert(isnan(health) && isnan(cycles));
  pulseClose();
- puts("Sensores · 11 escenarios simulados superados");
+ const char *brands[]={"Apple M1","Apple M2 Max","Apple M3 Ultra","Apple M4","Apple M4 Pro","Apple M5 Max","Apple M6","Apple A18 Pro"};
+ const int chips[]={10,22,33,40,41,52,60,181};
+ const char *cpus[]={"Tp0H","Tp1t","Te0T","Tp0V","Te0S","Tp0u","Te05","Tp0l"};
+ const char *gpus[]={"Tg0T","Tg0f","Tg0C","Tg0H","Tg1k","Tg04","Tg05","Tg0d"};
+ mode=4;
+ for(int i=0;i<8;i++) {
+    fakeBrand=brands[i]; sampleCPU=code4(cpus[i]); sampleGPU=code4(gpus[i]);
+    s=pulseRead();
+    assert(s.chip==chips[i] && pulsoChipID()==chips[i] && s.hasBattery);
+    assert(s.cpuC==54 && s.cpuHotC==54 && s.gpuC==38);
+    pulseClose();
+ }
+ fakeBrand="Apple M10"; noBattery=1;
+ s=pulseRead();
+ assert(!s.chip && !s.hasBattery && s.loadW==29.25 && s.external==-1);
+ assert(isnan(s.cpuC) && isnan(s.gpuC) && isnan(s.percent) && isnan(s.limitW));
+ assert(isnan(s.inputW) && isnan(s.batteryW) && isnan(s.batteryC));
+ assert(pulsoFan(0,s.timestamp)==50 && pulsoFan(1,s.timestamp)==50);
+ pulseClose();
+ fakeBrand="Apple M4"; noBattery=0; noFans=1;
+ s=pulseRead();
+ assert(s.hasBattery && isnan(pulsoFan(0,s.timestamp)) && isnan(pulsoFan(1,s.timestamp)));
+ pulseClose();
+ puts("Sensores · 21 escenarios simulados, incluidos equipos sin batería o sin ventiladores");
 }

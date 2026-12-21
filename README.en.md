@@ -2,7 +2,7 @@
 
 **Can your charger keep up with your workload?** Pulso shows your Mac’s power draw, incoming power and battery contribution in the menu bar.
 
-[Español](README.md) · [Release notes](RELEASE-2.1.1.md) · [MIT license](LICENSE)
+[Español](README.md) · [Release notes](RELEASE-2.2.0.md) · [MIT license](LICENSE)
 
 <p align="center">
   <img src="docs/images/energia.png" width="348" alt="Power draw of 26.9 W on a 60 W source with no sustained battery drain">
@@ -10,6 +10,10 @@
 </p>
 
 **Apple silicon · macOS 13 or later · Spanish interface · Swift and C**
+
+## Compatibility
+
+Pulso 2.2.0 was tested on a MacBook Pro with M2 Max running macOS 27. Simulated tests cover M1 through M6 and A18 Pro. Sensors vary by device. Use **Equipo** to copy a local report for review. [Coverage and limitations in Spanish](COMPATIBILIDAD.md).
 
 ## Installation
 
@@ -28,8 +32,8 @@ pulso
 ### Direct installation
 
 ~~~bash
-git clone --branch v2.1.1 --depth 1 https://github.com/silviobig96/Pulso.git Pulso-2.1.1
-cd Pulso-2.1.1
+git clone --branch v2.2.0 --depth 1 https://github.com/silviobig96/Pulso.git Pulso-2.2.0
+cd Pulso-2.2.0
 bash Instalar.command
 ~~~
 
@@ -51,7 +55,7 @@ To evaluate a charger, work normally and open **Mac → Energía**. The first as
 
 ## Overhead and privacy
 
-In one 60-second run on a MacBook Pro with M2 Max, Pulso averaged **0.18% of one CPU core** and ended at **47.0 MiB RSS** with the panel closed. Results depend on your setup. To repeat the measurement, open Pulso, close its panel and run the following from the source directory.
+In a single 60-second test on a MacBook Pro with M2 Max running macOS 27, Pulso 2.2.0 averaged **0.18% of one CPU core** with the panel closed. Resident memory (RSS) went from 46.4 to **43.1 MiB**. Results depend on your setup. To repeat the measurement, open Pulso, close its panel and run the following from the source directory.
 
 ~~~bash
 bash Scripts/Medir.command 60

@@ -1,8 +1,10 @@
-#include "Core.h"
+#include "Compatibility.h"
+#include <stdio.h>
 #include "Usage.h"
 #include <mach/mach.h>
 #include <mach/processor_info.h>
 #include <IOKit/IOKitLib.h>
+#include <IOKit/IOKitKeys.h>
 #include <CoreFoundation/CoreFoundation.h>
 #include <sys/sysctl.h>
 #include <sys/resource.h>
@@ -17,36 +19,83 @@
 static struct {
     double time,rx,tx,read,write,cpu;
     unsigned count;
+    PulseTopology topology;
     uint32_t ticks[64][4];
 } last;
 static int integer(const char *key) {
     int n=0; size_t z=sizeof n;
     return sysctlbyname(key,&n,&z,NULL,0) ? -1 : n;
 }
+static int clusterMap(char *letters,int total) {
+    io_registry_entry_t root=IORegistryEntryFromPath(kIOMainPortDefault,"IODeviceTree:/cpus");
+    if (!root) return 0;
+    io_iterator_t it=0;
+    kern_return_t status=IORegistryEntryGetChildIterator(root,kIODeviceTreePlane,&it);
+    IOObjectRelease(root);
+    if (status!=KERN_SUCCESS) return 0;
+    int found=0, duplicate=0;
+    io_registry_entry_t cpu;
+    while ((cpu=IOIteratorNext(it))) {
+        CFTypeRef idValue=IORegistryEntryCreateCFProperty(cpu,CFSTR("logical-cpu-id"),kCFAllocatorDefault,0);
+        CFTypeRef type=IORegistryEntryCreateCFProperty(cpu,CFSTR("cluster-type"),kCFAllocatorDefault,0);
+        int32_t index=-1;
+        char name[16]={0};
+        if (idValue && CFGetTypeID(idValue)==CFNumberGetTypeID()) {
+            if (!CFNumberGetValue(idValue,kCFNumberSInt32Type,&index)) index=-1;
+        } else if (idValue && CFGetTypeID(idValue)==CFDataGetTypeID() && CFDataGetLength(idValue)==4)
+            memcpy(&index,CFDataGetBytePtr(idValue),4);
+        if (type && CFGetTypeID(type)==CFDataGetTypeID() && CFDataGetLength(type)>0)
+            name[0]=CFDataGetBytePtr(type)[0];
+        else if (type && CFGetTypeID(type)==CFStringGetTypeID())
+            CFStringGetCString(type,name,sizeof name,kCFStringEncodingASCII);
+        if (index>=0 && index<total && name[0]) {
+            if (letters[index]) duplicate=1;
+            letters[index]=name[0]; found++;
+        }
+        if (type) CFRelease(type);
+        if (idValue) CFRelease(idValue);
+        IOObjectRelease(cpu);
+    }
+    IOObjectRelease(it);
+    return duplicate ? -1 : found;
+}
+static PulseTopology inventory(int chip,int total) {
+    int levels=integer("hw.nperflevels"), counts[3]={0};
+    if (levels<1 || levels>3) return (PulseTopology){0};
+    char name[3][32]={{0}},key[64],letters[64]={0};
+    const char *names[]={name[0],name[1],name[2]};
+    for (int i=0;i<levels;i++) {
+        snprintf(key,sizeof key,"hw.perflevel%d.logicalcpu",i);
+        counts[i]=integer(key);
+        snprintf(key,sizeof key,"hw.perflevel%d.name",i);
+        size_t size=sizeof name[i]-1;
+        if (sysctlbyname(key,name[i],&size,NULL,0)) name[i][0]=0;
+    }
+    int mapped=clusterMap(letters,total);
+    if (mapped && mapped!=total) return (PulseTopology){0};
+    return pulseTopology(chip,levels,counts,names,total,mapped ? letters : NULL);
+}
 static void cores(mach_port_t port,PulseHardware *out) {
-    int small=integer("hw.perflevel1.logicalcpu");
-    int big=integer("hw.perflevel0.logicalcpu");
-    if (small<1 || big<1 || small+big>64) return;
     natural_t count=0;
     mach_msg_type_number_t n=0;
     processor_info_array_t info=NULL;
     if (host_processor_info(port,PROCESSOR_CPU_LOAD_INFO,&count,&info,&n)!=KERN_SUCCESS) return;
-    if (count==(unsigned)(small+big) && n>=count*CPU_STATE_MAX) {
-        double sum[2]={0}; int seen[2]={0};
-        for (unsigned i=0;i<count;i++) {
+    if (count && count<=64 && n>=count*CPU_STATE_MAX) {
+        if (last.count!=count) last.topology=inventory(out->chip,(int)count);
+        PulseTopology *t=&last.topology;
+        out->coresE=t->count[0]; out->coresP=t->count[1]; out->coresS=t->count[2];
+        out->verified=t->verified;
+        double usage[64],means[3];
+        for (int i=0;i<t->total;i++) {
             integer_t *a=info+i*CPU_STATE_MAX;
-            uint32_t t[]={a[CPU_STATE_USER],a[CPU_STATE_SYSTEM],a[CPU_STATE_NICE],a[CPU_STATE_IDLE]};
-            if (last.count==count) {
-                int g=i>=(unsigned)small;
-                double pct=cpuPercent(t,last.ticks[i]);
-                if (isfinite(pct)) { sum[g]+=pct; seen[g]++; }
-            }
-            memcpy(last.ticks[i],t,sizeof t);
+            uint32_t ticks[]={a[CPU_STATE_USER],a[CPU_STATE_SYSTEM],a[CPU_STATE_NICE],a[CPU_STATE_IDLE]};
+            usage[i]=last.count==count ? cpuPercent(ticks,last.ticks[i]) : NAN;
+            memcpy(last.ticks[i],ticks,sizeof ticks);
         }
-        if (seen[0]) out->efficiency=sum[0]/seen[0];
-        if (seen[1]) out->performance=sum[1]/seen[1];
+        pulseCoreMeans(t,usage,means);
+        out->efficiency=means[0]; out->performance=means[1]; out->superUsage=means[2];
         last.count=count;
-    }
+    } else last.count=0;
     vm_deallocate(mach_task_self(),(vm_address_t)info,n*sizeof(*info));
 }
 static double field(CFTypeRef root,CFStringRef name) {
@@ -101,7 +150,7 @@ static void network(double *rx,double *tx) {
     free(data);
 }
 PulseHardware pulsoHardware(double now,int frequencies) {
-    PulseHardware h={NAN,NAN,NAN,NAN,NAN,NAN,NAN,NAN,NAN,NAN,NAN,NAN,NAN,NAN,NAN,NAN,NAN,NAN,-1};
+    PulseHardware h={NAN,NAN,NAN,NAN,NAN,NAN,NAN,NAN,NAN,NAN,NAN,NAN,NAN,NAN,NAN,NAN,NAN,NAN,-1,pulsoChipID(),0,0,0,0,NAN};
     double dt=last.time ? now-last.time : 0;
     mach_port_t port=mach_host_self();
     cores(port,&h);

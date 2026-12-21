@@ -2,7 +2,7 @@
 
 **¿Te alcanza el cargador para lo que estás haciendo?** Pulso muestra en la barra de menús cuánto consume tu Mac, cuánta energía recibe y cuándo necesita ayuda de la batería.
 
-[English](README.en.md) · [Guía de uso](GUIA.md) · [Novedades de 2.1.1](RELEASE-2.1.1.md) · [Licencia MIT](LICENSE)
+[English](README.en.md) · [Guía de uso](GUIA.md) · [Novedades de 2.2.0](RELEASE-2.2.0.md) · [Licencia MIT](LICENSE)
 
 <p align="center">
   <img src="docs/images/energia.png" width="348" alt="Consumo de 26,9 W con una fuente de 60 W y sin descarga sostenida">
@@ -10,6 +10,10 @@
 </p>
 
 **Apple Silicon · macOS 13 o posterior · Interfaz en español · Swift y C**
+
+## Compatibilidad
+
+Pulso 2.2.0 se probó en un MacBook Pro con M2 Max y macOS 27. Las pruebas simuladas cubren las familias M1 a M6 y A18 Pro. Los sensores disponibles dependen del equipo. En **Equipo** puedes copiar un diagnóstico local para revisarlo y compartirlo si quieres. Consulta la [cobertura comprobada](COMPATIBILIDAD.md).
 
 ## Instalar
 
@@ -28,8 +32,8 @@ pulso
 ### Desde el código fuente
 
 ~~~bash
-git clone --branch v2.1.1 --depth 1 https://github.com/silviobig96/Pulso.git Pulso-2.1.1
-cd Pulso-2.1.1
+git clone --branch v2.2.0 --depth 1 https://github.com/silviobig96/Pulso.git Pulso-2.2.0
+cd Pulso-2.2.0
 bash Instalar.command
 ~~~
 
@@ -51,7 +55,7 @@ Para probar un cargador, trabaja como de costumbre y consulta **Mac → Energía
 
 ## Consumo y privacidad
 
-Con el panel cerrado, Pulso midió **0,18 % de un núcleo** y **47,0 MiB de memoria residente al final** en una prueba de 60 segundos en una MacBook Pro con M2 Max. Es una medición puntual. Puedes repetirla con la app abierta y el panel cerrado.
+En una prueba de 60 segundos con el panel cerrado en un MacBook Pro con M2 Max y macOS 27, Pulso 2.2.0 promedió **0,18 % de un núcleo**. La memoria residente (RSS) pasó de 46,4 a **43,1 MiB**. Es una medición puntual. Para repetirla, abre Pulso, cierra el panel y ejecuta este comando desde el proyecto.
 
 ~~~bash
 bash Scripts/Medir.command 60
