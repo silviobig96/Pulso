@@ -1,0 +1,31 @@
+name: Crear instalador de Pulso
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  paquete:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Comprobar cálculos y sensores simulados
+        run: bash Tests/run.sh
+      - name: Crear y validar el instalador de Apple Silicon
+        run: bash Crear-PKG.command --compilar
+      - name: Verificar el archivo final
+        working-directory: build/instaladores
+        run: shasum -a 256 -c ./*.pkg.sha256
+      - name: Conservar el paquete local para pruebas
+        uses: actions/upload-artifact@v7
+        with:
+          name: Pulso-macOS-arm64-pruebas
+          path: |
+            build/instaladores/*.pkg
+            build/instaladores/*.pkg.sha256
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
